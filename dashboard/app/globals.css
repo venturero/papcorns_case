@@ -1,0 +1,527 @@
+:root {
+  --bg: #0f1419;
+  --surface: #1a2332;
+  --text: #e7ecf3;
+  --muted: #8b9cb3;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  max-width: 100vw;
+  margin: 0;
+  min-height: 100%;
+  font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+
+main {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 2rem 1.25rem 3rem;
+}
+
+/* Fills viewport so the grid can shrink the bottom row; helps at ~80% zoom and short laptops */
+main.dashboard-main {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding: clamp(0.85rem, 2dvh, 1.35rem) 1.15rem clamp(0.85rem, 2dvh, 1.35rem);
+  box-sizing: border-box;
+}
+
+main.dashboard-main .subtitle {
+  margin-bottom: clamp(0.65rem, 1.5dvh, 1.1rem);
+}
+
+h1 {
+  font-size: 1.35rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  margin: 0 0 0.35rem;
+}
+
+.subtitle {
+  color: var(--muted);
+  font-size: 0.9rem;
+  margin: 0 0 1.75rem;
+}
+
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 1.25rem;
+  align-items: stretch;
+}
+
+.dashboard-grid--desktop {
+  flex: 1;
+  min-height: 0;
+  gap: clamp(0.65rem, 1.2dvh, 1rem);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(200px, 270px);
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+
+.dashboard-grid .chart-card {
+  margin: 0;
+}
+
+/* Top + bottom metric cards share remaining height; charts flex inside */
+.chart-card--fill {
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: clamp(0.65rem, 1.4dvh, 1rem) 0.85rem clamp(0.65rem, 1.4dvh, 1rem);
+}
+
+.chart-card--fill .chart-title {
+  margin-bottom: clamp(0.35rem, 1dvh, 0.65rem);
+  flex-shrink: 0;
+}
+
+.chart-card--fill .task7-hbar-chart {
+  flex: 1;
+  min-height: 0;
+}
+
+.chart-card--fill .task2-kpi {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  margin: 0;
+}
+
+.chart-card--sidebar {
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: clamp(0.65rem, 1.4dvh, 1rem) 0.8rem;
+}
+
+.chart-card--sidebar .chart-title {
+  flex-shrink: 0;
+  margin-bottom: clamp(0.35rem, 1dvh, 0.6rem);
+}
+
+.chart-card--sidebar .task8-user-row {
+  margin-bottom: clamp(0.45rem, 1dvh, 0.75rem);
+  flex-shrink: 0;
+}
+
+.chart-card--sidebar .kpi-grid {
+  flex: 1;
+  min-height: 0;
+  align-content: start;
+}
+
+.chart-card--sidebar .kpi-cell {
+  padding: clamp(0.45rem, 1dvh, 0.65rem) 0.55rem;
+}
+
+.chart-card:has(.task4-split) {
+  padding: clamp(0.55rem, 1.2dvh, 0.9rem) 0.85rem;
+}
+
+.chart-card:has(.task4-split) .chart-title {
+  margin-bottom: clamp(0.35rem, 1dvh, 0.55rem);
+}
+
+.dashboard-chart-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  min-width: 0;
+}
+
+.chart-card {
+  background: var(--surface);
+  border-radius: 12px;
+  padding: 1.1rem 0.95rem 1.15rem;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.chart-title {
+  font-size: clamp(0.82rem, 0.9dvw + 0.78rem, 0.95rem);
+  font-weight: 500;
+  margin: 0 0 0.75rem;
+  color: var(--text);
+  line-height: 1.25;
+}
+
+.simple-chart {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.bar-row {
+  display: grid;
+  grid-template-columns: 48px 1fr 48px;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.bar-track {
+  height: 18px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.bar-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: #38bdf8;
+}
+
+.bar-value {
+  text-align: right;
+}
+
+/* Task 7: countries on the vertical axis, USD on the horizontal axis */
+.task7-hbar-chart {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.35rem, 1dvh, 0.55rem);
+  min-height: 0;
+}
+
+.task7-hbar-rows {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.35rem, 1dvh, 0.55rem);
+  flex: 1;
+  justify-content: center;
+  min-height: 0;
+}
+
+.task7-hbar-row {
+  display: grid;
+  grid-template-columns: 2.25rem 1fr 3.75rem;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.task7-hbar-country {
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--text);
+  text-align: right;
+}
+
+.task7-hbar-track-wrap {
+  min-width: 0;
+}
+
+.task7-hbar-track {
+  height: clamp(12px, 1.6dvh, 16px);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.task7-hbar-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: #38bdf8;
+  min-width: 3px;
+}
+
+.task7-hbar-value {
+  font-size: 0.78rem;
+  color: var(--muted);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.task7-hbar-xaxis-row {
+  display: grid;
+  grid-template-columns: 2.25rem 1fr 3.75rem;
+  align-items: start;
+  gap: 0.5rem;
+  margin-top: 0.15rem;
+  min-width: 0;
+}
+
+.task7-hbar-xaxis-spacer {
+  display: block;
+}
+
+.task7-hbar-x-axis {
+  display: flex;
+  justify-content: space-between;
+  padding-top: clamp(0.2rem, 0.8dvh, 0.35rem);
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: clamp(0.65rem, 0.5dvh + 0.62rem, 0.72rem);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+}
+
+.task4-split {
+  display: flex;
+  flex-wrap: wrap;
+  gap: clamp(0.75rem, 2dvh, 1.25rem);
+  align-items: center;
+}
+
+.task4-donut {
+  container-type: size;
+  container-name: task4-donut;
+  position: relative;
+  width: clamp(104px, 12dvh, 128px);
+  height: clamp(104px, 12dvh, 128px);
+  flex-shrink: 0;
+}
+
+.task4-donut-ring {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+}
+
+.task4-donut-center {
+  position: absolute;
+  /* Slightly larger hole than 22% so three lines fit inside the ring */
+  inset: 17%;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(0, 0.8cqmin, 2px);
+  padding: clamp(0, 1cqmin, 3px) clamp(1px, 1.5cqmin, 4px);
+  color: var(--muted);
+  text-align: center;
+  line-height: 1.05;
+}
+
+.task4-donut-label {
+  display: block;
+  font-size: clamp(0.52rem, 7.5cqmin, 0.65rem);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+}
+
+.task4-donut-pct {
+  display: block;
+  font-size: clamp(0.72rem, 13cqmin, 0.88rem);
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.task4-donut-count {
+  display: block;
+  font-size: clamp(0.48rem, 6.5cqmin, 0.58rem);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  opacity: 0.95;
+}
+
+.task4-bars {
+  flex: 1;
+  min-width: 200px;
+}
+
+.svg-chart {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.svg-chart-line {
+  fill: none;
+  stroke: #38bdf8;
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.svg-chart-area {
+  fill: rgba(56, 189, 248, 0.18);
+  stroke: none;
+}
+
+.svg-chart-dot {
+  fill: #38bdf8;
+}
+
+.svg-chart-axis {
+  stroke: rgba(255, 255, 255, 0.12);
+  stroke-width: 1;
+}
+
+.svg-chart-label {
+  fill: var(--muted);
+  font-size: 11px;
+}
+
+.svg-chart-y-tick {
+  fill: var(--muted);
+  font-size: 10px;
+}
+
+.svg-chart-grid {
+  stroke: rgba(255, 255, 255, 0.06);
+  stroke-width: 1;
+}
+
+.svg-chart-value-tag {
+  fill: var(--text);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.task2-kpi {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.task2-kpi-value {
+  display: block;
+  font-size: clamp(2.1rem, 4dvh + 1.5rem, 3.1rem);
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 0.75rem;
+}
+
+.kpi-cell {
+  background: rgba(0, 0, 0, 0.2);
+  border-radius: 8px;
+  padding: 0.75rem 0.65rem;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.kpi-cell .kpi-label {
+  font-size: 0.72rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 0.35rem;
+}
+
+.kpi-cell .kpi-value {
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.task8-user-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.task8-user-label {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.task8-combobox {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.task8-combobox-trigger {
+  width: 100%;
+  text-align: left;
+  padding: 0.45rem 0.6rem;
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--text);
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.task8-combobox-trigger:hover {
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+.task8-combobox-panel {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.45rem;
+  background: var(--surface);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+}
+
+.task8-combobox-input {
+  width: 100%;
+  padding: 0.4rem 0.5rem;
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--text);
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 6px;
+}
+
+.task8-combobox-input::placeholder {
+  color: var(--muted);
+}
+
+.task8-combobox-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: min(240px, 40vh);
+  overflow-y: auto;
+}
+
+.task8-combobox-option {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 0.4rem 0.45rem;
+  font: inherit;
+  font-size: 0.8rem;
+  color: var(--text);
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.task8-combobox-option:hover,
+.task8-combobox-option.is-active {
+  background: rgba(56, 189, 248, 0.14);
+}
