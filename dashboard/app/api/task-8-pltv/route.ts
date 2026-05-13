@@ -1,13 +1,20 @@
+import { spawnSync } from "child_process";
+import path from "path";
 import { NextResponse } from "next/server";
-import { openPapcornsDb } from "@/lib/db";
+import type { Task8Payload } from "@/lib/task8-types";
 
-type Row = {
-  user_id: number;
-  target_country: string;
-  target_attribution_source: string;
-  peer_user_count: number;
-  predicted_ltv_usd: number | null;
-};
+/**
+ * Task 8 — pLTV (Bonus / submission.ipynb)
+ *
+ * Tenure: cancel on/after first `subscription_started` (Task 5–style); active rows
+ * censored at **today** (`pd.Timestamp.today()`), not dataset max time. `avg_price`
+ * from `subscription_started` / `subscription_renewed` amounts only.
+ *
+ * Re-implementing lifelines (Efron ties + internal normalization) in TypeScript
+ * would be brittle; instead we call a tiny bundled Python script that copies
+ * the notebook cell line-for-line. If Python or lifelines is missing, the
+ * handler returns a structured error the UI can surface.
+ */
 
 const DEFAULT_USER_ID = 1001;
 
@@ -18,49 +25,55 @@ function parseUserId(raw: string | null): number {
   return n;
 }
 
+function resolvePythonBin(): string {
+  return process.env.PYTHON?.trim() || "python";
+}
+
+function runTask8Script(userId: number): Task8Payload {
+  const script = path.join(process.cwd(), "scripts", "task8_pltv_cox.py");
+  const db = path.join(process.cwd(), "..", "papcorns.sqlite");
+  const py = resolvePythonBin();
+
+  const result = spawnSync(
+    py,
+    [script, "--db", db, "--user-id", String(userId)],
+    {
+      encoding: "utf-8",
+      maxBuffer: 10 * 1024 * 1024,
+      timeout: 120_000,
+      windowsHide: true,
+    },
+  );
+
+  if (result.error) {
+    return {
+      status: "error",
+      message: `Failed to start Python (${py}): ${result.error.message}`,
+    };
+  }
+
+  if (result.status !== 0) {
+    const tail = [result.stderr, result.stdout].filter(Boolean).join("\n").trim();
+    return {
+      status: "error",
+      message: `Python exited with code ${result.status}.${tail ? ` ${tail}` : ""}`,
+    };
+  }
+
+  const raw = result.stdout.trim();
+  try {
+    return JSON.parse(raw) as Task8Payload;
+  } catch {
+    return {
+      status: "error",
+      message: `Invalid JSON from task8 script: ${raw.slice(0, 200)}`,
+    };
+  }
+}
+
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const userId = parseUserId(searchParams.get("userId"));
-
-  const sql = `
-    WITH target_user AS (
-      SELECT id, country, attribution_source
-      FROM users
-      WHERE id = ?
-    ),
-    peer_ltv AS (
-      SELECT
-        e.user_id,
-        SUM(e.amount_usd) AS total_ltv
-      FROM user_events e
-      JOIN users u ON u.id = e.user_id
-      JOIN target_user t
-        ON u.country = t.country
-       AND u.attribution_source = t.attribution_source
-      WHERE e.event_name IN ('subscription_started', 'subscription_renewed')
-        AND e.user_id != t.id
-      GROUP BY e.user_id
-    )
-    SELECT
-      t.id AS user_id,
-      t.country AS target_country,
-      t.attribution_source AS target_attribution_source,
-      COUNT(DISTINCT p.user_id) AS peer_user_count,
-      ROUND(AVG(p.total_ltv), 2) AS predicted_ltv_usd
-    FROM target_user t
-    LEFT JOIN peer_ltv p ON 1 = 1
-    GROUP BY t.id, t.country, t.attribution_source
-  `;
-
-  const db = openPapcornsDb();
-  try {
-    const raw = db.prepare(sql).get(userId) as Row | undefined;
-    const row =
-      raw && raw.peer_user_count > 0 && raw.predicted_ltv_usd != null
-        ? raw
-        : null;
-    return NextResponse.json({ row });
-  } finally {
-    db.close();
-  }
+  const payload = runTask8Script(userId);
+  return NextResponse.json(payload);
 }

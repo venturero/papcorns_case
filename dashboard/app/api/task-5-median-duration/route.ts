@@ -6,11 +6,19 @@ type Row = {
   median_subscription_duration_months: number;
 };
 
+/** Local wall-clock time as `YYYY-MM-DD HH:MM:SS` for SQLite `datetime(?)` (matches notebook `pd.Timestamp.now()`). */
+function asOfSqliteLocal(): string {
+  const d = new Date();
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+
 export async function GET() {
+  // Censor still-active subscribers at wall-clock as_of (same rule as submission.ipynb Task 5),
+  // not MAX(created_at) on the extract.
   const sql = `
-    WITH dataset_end AS (
-      SELECT MAX(datetime(created_at)) AS max_event_ts
-      FROM user_events
+    WITH as_of_ts AS (
+      SELECT datetime(?) AS as_of_ts
     ),
     sub_start AS (
       SELECT user_id, MIN(datetime(created_at)) AS sub_start_ts
@@ -30,11 +38,11 @@ export async function GET() {
       SELECT
         u.country AS country,
         s.user_id,
-        ((julianday(COALESCE(c.cancel_ts, d.max_event_ts)) - julianday(s.sub_start_ts)) / 30.4375) AS duration_months
+        ((julianday(COALESCE(c.cancel_ts, a.as_of_ts)) - julianday(s.sub_start_ts)) / 30.4375) AS duration_months
       FROM sub_start s
       LEFT JOIN sub_cancel c ON s.user_id = c.user_id
       JOIN users u ON s.user_id = u.id
-      CROSS JOIN dataset_end d
+      CROSS JOIN as_of_ts a
     ),
     ordered AS (
       SELECT
@@ -55,7 +63,7 @@ export async function GET() {
 
   const db = openPapcornsDb();
   try {
-    const rows = db.prepare(sql).all() as Row[];
+    const rows = db.prepare(sql).all(asOfSqliteLocal()) as Row[];
     return NextResponse.json({ rows });
   } finally {
     db.close();

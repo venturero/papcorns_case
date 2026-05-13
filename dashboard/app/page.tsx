@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { Task8Payload } from "@/lib/task8-types";
 
 type Task1Row = {
   country: string;
@@ -28,14 +29,6 @@ type Task5Row = {
 type Task6Row = {
   country: string;
   avg_ltv_usd: number;
-};
-
-type Task8Row = {
-  user_id: number;
-  target_country: string;
-  target_attribution_source: string;
-  peer_user_count: number;
-  predicted_ltv_usd: number;
 };
 
 type Task8User = { id: number; name: string };
@@ -442,7 +435,10 @@ export default function HomePage() {
   const [task6Rows, setTask6Rows] = useState<Task6Row[]>([]);
   const [task8UserId, setTask8UserId] = useState(TASK8_DEFAULT_USER_ID);
   const [task8Users, setTask8Users] = useState<Task8User[]>([]);
-  const [task8Row, setTask8Row] = useState<Task8Row | null>(null);
+  /** `undefined` = in-flight; `null` = network/parse failure; else API payload. */
+  const [task8Payload, setTask8Payload] = useState<
+    Task8Payload | null | undefined
+  >(undefined);
 
   useEffect(() => {
     let cancelled = false;
@@ -485,17 +481,20 @@ export default function HomePage() {
 
   useEffect(() => {
     let cancelled = false;
+    setTask8Payload(undefined);
     const q = new URLSearchParams({ userId: String(task8UserId) });
 
     fetch(`/api/task-8-pltv?${q}`)
       .then((r) => r.json())
-      .then((t8) => {
+      .then((t8: Task8Payload) => {
         if (!cancelled) {
-          setTask8Row((t8.row ?? null) as Task8Row | null);
+          setTask8Payload(
+            t8 && typeof t8 === "object" && "status" in t8 ? t8 : null,
+          );
         }
       })
       .catch(() => {
-        if (!cancelled) setTask8Row(null);
+        if (!cancelled) setTask8Payload(null);
       });
 
     return () => {
@@ -574,8 +573,15 @@ export default function HomePage() {
           style={{ gridColumn: 3, gridRow: "1 / 4", minWidth: 0 }}
         >
           <h2 className="chart-title">
-            Task 8 — pLTV by user (cohort KPIs)
+            Task 8 — pLTV (Cox model + conditioned survival)
           </h2>
+          {/*
+            Matches submission.ipynb Task 8: CoxPHFitter on subscription tenure
+            (days). Cancel on/after first start (Task 5–style); **active** tenure
+            censored at **today**, not max event time. avg_price from
+            subscription_started + subscription_renewed only. Conditioned survival
+            → 45-day cycle × price.
+          */}
           <div className="task8-user-row">
             <span className="task8-user-label">Target user</span>
             <Task8UserCombobox
@@ -584,32 +590,96 @@ export default function HomePage() {
               onChange={setTask8UserId}
             />
           </div>
-          {task8Row ? (
+          {task8Payload === undefined ? (
+            <p className="subtitle" style={{ margin: 0 }}>
+              Loading…
+            </p>
+          ) : task8Payload === null ? (
+            <p className="subtitle" style={{ margin: 0 }}>
+              Could not load Task 8 (network error or unexpected response).
+            </p>
+          ) : task8Payload.status === "ok" ? (
             <div className="kpi-grid">
               <div className="kpi-cell">
-                <div className="kpi-label">Predicted LTV (USD)</div>
+                <div className="kpi-label">Total LTV est. (USD)</div>
                 <div className="kpi-value">
-                  ${task8Row.predicted_ltv_usd.toFixed(2)}
+                  ${task8Payload.total_ltv_usd.toFixed(2)}
                 </div>
               </div>
               <div className="kpi-cell">
-                <div className="kpi-label">Peer users (cohort)</div>
-                <div className="kpi-value">{task8Row.peer_user_count}</div>
-              </div>
-              <div className="kpi-cell">
-                <div className="kpi-label">Target country</div>
-                <div className="kpi-value">{task8Row.target_country}</div>
-              </div>
-              <div className="kpi-cell">
-                <div className="kpi-label">Target attribution</div>
+                <div className="kpi-label">Actual to date (USD)</div>
                 <div className="kpi-value">
-                  {task8Row.target_attribution_source}
+                  ${task8Payload.actual_ltv_usd.toFixed(2)}
+                </div>
+              </div>
+              <div className="kpi-cell">
+                <div className="kpi-label">pLTV future (USD)</div>
+                <div className="kpi-value">
+                  ${task8Payload.pltv_future_usd.toFixed(2)}
+                </div>
+              </div>
+              <div className="kpi-cell">
+                <div className="kpi-label">Elapsed days</div>
+                <div className="kpi-value">{task8Payload.elapsed_days}</div>
+              </div>
+              <div className="kpi-cell">
+                <div className="kpi-label">E[remaining days]</div>
+                <div className="kpi-value">
+                  {task8Payload.expected_remaining_days.toFixed(1)}
+                </div>
+              </div>
+              <div className="kpi-cell">
+                <div className="kpi-label">Mean payment / cycle</div>
+                <div className="kpi-value">
+                  ${task8Payload.price_per_cycle.toFixed(2)}
+                </div>
+              </div>
+              <div className="kpi-cell">
+                <div className="kpi-label">Cycle length (days)</div>
+                <div className="kpi-value">{task8Payload.cycle_days}</div>
+              </div>
+            </div>
+          ) : task8Payload.status === "no_subscription" ? (
+            <p className="subtitle" style={{ margin: 0 }}>
+              This user has not started a subscription yet (or has no qualifying
+              tenure row after filters), so pLTV cannot be estimated.
+            </p>
+          ) : task8Payload.status === "no_payments" ? (
+            <div className="kpi-grid">
+              <p
+                className="subtitle"
+                style={{ margin: 0, gridColumn: "1 / -1" }}
+              >
+                This user has no recorded payments yet, so pLTV is assumed to be
+                $0 (notebook branch).
+              </p>
+              <div className="kpi-cell">
+                <div className="kpi-label">Elapsed days</div>
+                <div className="kpi-value">{task8Payload.elapsed_days}</div>
+              </div>
+              <div className="kpi-cell">
+                <div className="kpi-label">Actual (USD)</div>
+                <div className="kpi-value">
+                  ${task8Payload.actual_ltv_usd.toFixed(2)}
+                </div>
+              </div>
+              <div className="kpi-cell">
+                <div className="kpi-label">pLTV future (USD)</div>
+                <div className="kpi-value">
+                  ${task8Payload.pltv_future_usd.toFixed(2)}
                 </div>
               </div>
             </div>
           ) : (
             <p className="subtitle" style={{ margin: 0 }}>
-              No peer cohort available for this user.
+              {task8Payload.message} Set{" "}
+              <code style={{ fontSize: "0.9em" }}>PYTHON</code> if{" "}
+              <code style={{ fontSize: "0.9em" }}>python</code> is not on PATH,
+              and install notebook deps (
+              <code style={{ fontSize: "0.9em" }}>pandas</code>,{" "}
+              <code style={{ fontSize: "0.9em" }}>numpy</code>,{" "}
+              <code style={{ fontSize: "0.9em" }}>lifelines</code>
+              ).
             </p>
           )}
         </section>
